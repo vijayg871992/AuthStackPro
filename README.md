@@ -1,188 +1,341 @@
-# 🚀 AuthStackPro – Enterprise-Grade Authentication System
+# Clean Auth - Authentication System
 
-A robust, production-ready, multi-factor authentication system built with security, scalability, and ease of integration in mind.  
-🔒 **Used in production at** [vijayg.dev/authstack](https://vijayg.dev/authstack)
+A personal project demonstrating a multi-method authentication system with JWT tokens, email OTP, and Google OAuth integration.
 
-## 📌 Overview
+**Live Demo:** [https://vijayg.dev/authstack](https://vijayg.dev/authstack)
 
-AuthStackPro is a modular, full-stack authentication and user management system offering:
+---
 
-- 🔐 **Multiple Auth Methods**: Email/Password, Email OTP, Google OAuth 2.0
-- 🔁 **Multi-Factor Authentication (MFA)**: Optional OTP-based second factor
-- 🎫 **JWT Auth with Refresh Tokens**: Secure session lifecycle handling
-- 👤 **User Role Management**: Role-based access and permission control
-- 📜 **Activity Logging**: Full audit trails for login/signup events
-- 🛡️ **Advanced Security**: Bcrypt hashing, account lockout, email verification
-- 📧 **Transactional Emails**: Nodemailer integration with SMTP support
+## What This Project Does
 
-## 🧠 Why Use AuthStackPro?
+This is a full-stack authentication system that allows users to sign in using three different methods:
 
-| Feature | Description |
-|---------|-------------|
-| 🏭 **Production-Ready** | Live at vijayg.dev, tested under real load |
-| 🔒 **Security-First Design** | Implements OWASP and industry auth best practices |
-| 🧩 **Modular REST APIs** | Plug-and-play API architecture, frontend agnostic |
-| ⚙️ **Scalable Stack** | Built using Node.js, MySQL, React, Sequelize ORM |
-| 🧾 **GDPR Compliance** | Supports user data handling and logging transparency |
-| 💰 **Cost-Effective** | Self-hosted, open-source, reduces SaaS dependency |
-| 📡 **Real-Time Monitoring** | Easily integratable with logging tools for session/activity tracking |
-| 📦 **Ideal for SaaS MVPs** | Easily extendable into any commercial-grade auth system |
+1. **Email + Password** - Traditional registration and login
+2. **Email OTP** - One-time password sent via email
+3. **Google OAuth** - Sign in with Google account
 
-## 🧱 Tech Stack & Architecture
+Once authenticated, users receive a JWT token valid for 24 hours.
 
-- **Frontend**: React + TypeScript
-- **Backend**: Express.js + Node.js + Sequelize ORM
-- **Database**: MySQL 8+
-- **Authentication**: Passport.js (Local, Google), JWT, OTP via Email
-- **Email Services**: Nodemailer (Zoho Mail / any SMTP)
-- **Hosting & Deployment**: Nginx + PM2 on VPS
+---
 
-## 🔗 System Modules
+## Tech Stack
 
-- **Auth Module** – Handles login/signup via various methods
-- **OTP Module** – Triggers and verifies email OTP for MFA
-- **Session Module** – Issues and refreshes JWT tokens
-- **User Module** – Role-based user profiles
-- **Admin Module** – Manages users and activity logs (planned feature)
-- **Error & Log Tracker** – Logs all major events securely
+**Backend:**
+- Node.js + Express
+- MySQL database
+- JWT for authentication
+- Passport.js for Google OAuth
+- Nodemailer for email delivery
+- Bcrypt for password hashing
 
-## ⚡ Quick Start (Local Setup)
+**Frontend:**
+- React
+- React Router
+- Axios for API calls
+- Tailwind CSS
 
-### ✅ Prerequisites
+**Security:**
+- Helmet.js for security headers
+- Rate limiting on auth endpoints
+- httpOnly cookies for token storage
+- Input validation with Joi
+- CORS protection
 
-- Node.js 16+
-- MySQL 8.0+
-- Google OAuth credentials (optional)
-- SMTP credentials (Zoho/Gmail/etc.)
+---
 
-### 📦 Installation
+## Features Implemented
 
-```bash
-git clone https://github.com/yourusername/authstackpro.git
-cd authstackpro
+✅ User registration with email/password
+✅ Email/password login
+✅ OTP generation and email delivery
+✅ OTP verification for passwordless login
+✅ Google OAuth 2.0 integration
+✅ JWT token generation (24h expiry)
+✅ Password hashing with bcrypt
+✅ Rate limiting (5 attempts per 15 minutes)
+✅ Input validation on all endpoints
+✅ Security headers (Helmet.js)
+✅ Connection pooling for database
+✅ httpOnly cookie for token security
+
+---
+
+## Project Structure
+
+```
+clean-auth/
+├── backend/
+│   ├── server.js           # Main server file
+│   ├── package.json        # Backend dependencies
+│   └── .env               # Environment variables (not in git)
+│
+└── frontend/
+    ├── src/
+    │   ├── App.js         # Main React component
+    │   ├── Login.js       # Login/Register UI
+    │   └── Dashboard.js   # Protected dashboard
+    └── package.json        # Frontend dependencies
 ```
 
-**Install Dependencies**
+---
 
+## Database Schema
+
+**users table:**
+```sql
+CREATE TABLE users (
+    id VARCHAR(36) PRIMARY KEY,
+    firstName VARCHAR(100) NOT NULL,
+    lastName VARCHAR(100) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    password VARCHAR(255) NULL,  -- NULL for OAuth-only users
+    isActive BOOLEAN DEFAULT TRUE,
+    emailVerified BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+```
+
+**otps table:**
+```sql
+CREATE TABLE otps (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    type ENUM('email','mobile') NOT NULL,
+    value VARCHAR(255) NOT NULL,
+    otp VARCHAR(10) NOT NULL,
+    purpose ENUM('login','password_reset','verification') DEFAULT 'login',
+    expiresAt DATETIME NOT NULL,
+    isUsed BOOLEAN DEFAULT FALSE,
+    usedAt DATETIME NULL,
+    attempts INT DEFAULT 0,
+    createdAt DATETIME NOT NULL,
+    updatedAt DATETIME NOT NULL
+);
+```
+
+---
+
+## API Endpoints
+
+### Authentication
+
+**POST** `/api/auth/register`
+```json
+{
+  "firstName": "John",
+  "lastName": "Doe",
+  "email": "john@example.com",
+  "password": "SecurePass123"
+}
+```
+
+**POST** `/api/auth/login`
+```json
+{
+  "email": "john@example.com",
+  "password": "SecurePass123"
+}
+```
+
+**POST** `/api/auth/send-otp`
+```json
+{
+  "email": "john@example.com"
+}
+```
+
+**POST** `/api/auth/verify-otp`
+```json
+{
+  "email": "john@example.com",
+  "otp": "123456"
+}
+```
+
+**GET** `/api/auth/google`
+Redirects to Google OAuth consent screen
+
+**GET** `/auth/google/callback`
+Google OAuth callback endpoint
+
+**GET** `/api/health`
+Health check endpoint
+
+---
+
+## Local Development Setup
+
+### Prerequisites
+- Node.js 16+
+- MySQL 8.0+
+- Gmail/Zoho SMTP account for emails
+- Google OAuth credentials (optional)
+
+### Installation
+
+1. **Clone the repository**
 ```bash
-# Backend
+cd /path/to/clean-auth
+```
+
+2. **Install backend dependencies**
+```bash
 cd backend
 npm install
+```
 
-# Frontend
+3. **Install frontend dependencies**
+```bash
 cd ../frontend
 npm install
 ```
 
-**Setup Database**
-
-```sql
+4. **Configure database**
+```bash
+mysql -u root -p
 CREATE DATABASE authstack;
-USE authstack;
--- Execute backend/schema.sql
 ```
 
-**.env Configuration**
+Run the schema:
+```bash
+mysql -u root -p authstack < backend/fix-database.sql
+```
 
-```env
+5. **Configure environment variables**
+
+Copy `.env.example` to `.env` and update:
+```bash
+cd backend
+cp .env.example .env
+```
+
+Edit `.env` with your values:
+- Database credentials
+- JWT secrets (use strong random strings)
+- Email SMTP settings
+- Google OAuth credentials (if using)
+
+6. **Start development servers**
+
+Backend:
+```bash
+cd backend
+npm run dev
+```
+
+Frontend:
+```bash
+cd frontend
+npm start
+```
+
+Access at `http://localhost:3000`
+
+---
+
+## Production Deployment
+
+Current deployment on vijayg.dev:
+
+**Backend:**
+- Managed by PM2 on port 8001
+- Nginx reverse proxy at `/authstack/api`
+- Environment: `NODE_ENV=production`
+
+**Frontend:**
+- Built React app served by Nginx
+- Located at `/authstack`
+
+**Database:**
+- MySQL 8.0 with connection pooling
+- Database name: `authstack`
+
+---
+
+## Environment Variables
+
+Required variables in `.env`:
+
+```bash
 # Server
 PORT=8001
+NODE_ENV=development
 
-# DB
+# Database
 DB_HOST=localhost
-DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=your_password
 DB_NAME=authstack
 
-# JWT
-JWT_SECRET=super_secret_key
-JWT_REFRESH_SECRET=super_refresh_key
+# Security
+JWT_SECRET=your_jwt_secret_min_32_chars
+SESSION_SECRET=your_session_secret_min_32_chars
 
-# Email
-EMAIL_USER=your@domain.com
-EMAIL_PASS=your_password
+# Email (for OTP delivery)
+EMAIL_HOST=smtp.zoho.com
+EMAIL_PORT=587
+EMAIL_USER=your-email@domain.com
+EMAIL_PASS=your-email-password
 
-# OAuth
-GOOGLE_CLIENT_ID=your_client_id
-GOOGLE_CLIENT_SECRET=your_secret
-GOOGLE_CALLBACK_URL=https://yourdomain.com/auth/google/callback
-
-# Frontend
-CLIENT_URL=https://yourdomain.com
+# Google OAuth (optional)
+GOOGLE_CLIENT_ID=your-client-id
+GOOGLE_CLIENT_SECRET=your-client-secret
+GOOGLE_CALLBACK_URL=http://localhost:8001/auth/google/callback
 ```
 
-**Run Servers**
+---
 
-```bash
-# Development
-cd backend && npm run dev
-cd frontend && npm start
+## Security Features
 
-# Production
-cd backend && npm start
-cd frontend && npm run build
-```
+- **Password Hashing:** Bcrypt with 12 salt rounds
+- **JWT Tokens:** 24-hour expiry, stored in httpOnly cookies
+- **Rate Limiting:** 5 attempts per 15 minutes on auth endpoints
+- **Input Validation:** Joi schema validation on all inputs
+- **CORS:** Restricted to specific origins
+- **Security Headers:** Helmet.js for XSS, clickjacking protection
+- **OTP Security:** Cryptographically secure random generation
+- **SQL Injection:** Parameterized queries via mysql2
+- **Session Security:** Separate secrets for JWT and sessions
 
-## 🌐 Access
+---
 
-- **Frontend**: http://localhost:3000
-- **Backend**: http://localhost:8001
-- **Production**: [vijayg.dev/authstack](https://vijayg.dev/authstack)
+## Password Requirements
 
-## 🧪 Postman & Testing
+When registering:
+- Minimum 8 characters
+- At least one uppercase letter
+- At least one lowercase letter
+- At least one number
 
-- Postman collection available in `/docs/postman`
-- Unit and integration tests planned for all endpoints (Jest/Mocha)
+---
 
-## 🔍 Common Errors & Fixes
 
-| Problem | Fix |
-|---------|-----|
-| MySQL connection fails | Check .env DB credentials, ensure MySQL is running |
-| Emails not sent | Verify SMTP settings, app password, and firewall |
-| OAuth callback fails | Ensure Google Console redirect URI matches frontend path |
-| CORS errors | Add your domain to CORS config in server.js |
+## Testing
 
-## 🙋‍♂️ Get Help
+**Test Account:**
+- Email: `demo@authstackpro.com`
+- Password: `Demo@12345`
 
-- 📖 **Docs**: `/docs` folder
-- 🐛 **Issues**: [GitHub Issues](https://github.com/yourusername/authstackpro/issues)
-- 💬 **Email**: admin@vijayg.dev
-- 🧪 **Live Demo**: [vijayg.dev/authstack](https://vijayg.dev/authstack)
+Try it at: [https://vijayg.dev/authstack](https://vijayg.dev/authstack)
 
-## 👨‍💻 Project Maintainer
+---
 
-**Vijay G** – Full-Stack Developer & Product Owner  
-🔗 [vijayg.dev](https://vijayg.dev) | 📧 admin@vijayg.dev
+## License
 
-## 🤝 Contributing
+MIT License - Free to use for learning and personal projects
 
-We welcome contributions and ideas:
+---
 
-```bash
-# Fork → Branch → Commit → PR
-git checkout -b feature/yourFeature
-git commit -m "Added new feature"
-git push origin feature/yourFeature
-```
+## Author
 
-Please ensure your code adheres to our eslint and folder structure.
+**Vijay G**
 
-## 📄 License
+This project demonstrates:
+- Full-stack JavaScript development
+- Secure authentication patterns
+- RESTful API design
+- Database design and integration
+- OAuth 2.0 implementation
+- Production deployment experience
 
-**MIT License** – Free to use, modify, and distribute.
-
-## 🙌 Acknowledgments
-
-- **Express, React, Sequelize** for core stack
-- **Passport.js** for pluggable auth
-- **Nodemailer** for email verification
-- **PM2 & Nginx** for reliable production deployment
-
-## ✅ Status
-
-| Environment | Status | URL |
-|-------------|--------|-----|
-| Live | ✅ Active | https://vijayg.dev/authstack |
-| Local | 🛠️ Development | http://localhost:3000 (Frontend) & :8001 (API) |
+---
